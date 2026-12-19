@@ -1,8 +1,9 @@
-"""Synthetic smart-meter telemetry publisher for the isolated lab."""
+"""Synthetic smart-meter telemetry publisher over authenticated MQTT TLS."""
 import json
 import os
 import random
 import signal
+import ssl
 import time
 import uuid
 from datetime import datetime, timezone
@@ -11,28 +12,34 @@ import paho.mqtt.client as mqtt
 
 METER_ID = os.getenv("METER_ID", "METER-001")
 MQTT_HOST = os.getenv("MQTT_HOST", "broker")
-MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
+MQTT_PORT = int(os.getenv("MQTT_PORT", "8883"))
 MQTT_USERNAME = os.getenv("MQTT_USERNAME", METER_ID)
 MQTT_PASSWORD = os.getenv("MQTT_PASSWORD", "")
+MQTT_CA_CERT = os.getenv("MQTT_CA_CERT", "/certs/ca.crt")
 PUBLISH_INTERVAL = float(os.getenv("PUBLISH_INTERVAL", "5"))
 
 if not MQTT_PASSWORD:
     raise SystemExit("MQTT_PASSWORD must be supplied via local environment; do not hardcode credentials.")
+if not os.path.isfile(MQTT_CA_CERT):
+    raise SystemExit("MQTT CA certificate not found; run scripts/generate-mqtt-certs.sh first.")
 
 running = True
+
 
 def stop(_signum, _frame):
     global running
     running = False
+
 
 signal.signal(signal.SIGTERM, stop)
 signal.signal(signal.SIGINT, stop)
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sim-{METER_ID}", protocol=mqtt.MQTTv5)
 client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
-
-# Stage 2 first exercise uses broker authentication on loopback-only lab port.
-# TLS context is added as a follow-up lab task; do not deploy this configuration beyond the local lab.
+tls_context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=MQTT_CA_CERT)
+tls_context.minimum_version = ssl.TLSVersion.TLSv1_3
+tls_context.maximum_version = ssl.TLSVersion.TLSv1_3
+client.tls_set_context(tls_context)  # hostname and certificate verification stay enabled
 client.connect(MQTT_HOST, MQTT_PORT, keepalive=30)
 client.loop_start()
 
