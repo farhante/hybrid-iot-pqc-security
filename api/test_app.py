@@ -1,6 +1,6 @@
-import time
 from werkzeug.security import generate_password_hash
 
+import app as api_module
 from app import create_app
 
 
@@ -52,3 +52,25 @@ def test_security_headers_present(tmp_path):
     response = client.get("/health")
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_failed_login_emits_security_event(tmp_path, monkeypatch):
+    emitted = []
+    monkeypatch.setattr(
+        api_module,
+        "emit_security_event",
+        lambda event_type, details, endpoint, token: emitted.append((event_type, details)) or True,
+    )
+    app = create_app({
+        "TESTING": True,
+        "JWT_SECRET": "test-only-secret-that-is-long-enough-123456",
+        "ADMIN_USERNAME": "lab_admin",
+        "ADMIN_PASSWORD_HASH": generate_password_hash("StrongLabPassword!123"),
+        "DB_PATH": str(tmp_path / "telemetry.db"),
+        "SECURITY_EVENT_URL": "http://collector.invalid/events",
+        "SECURITY_EVENT_TOKEN": "test-event-token-long-enough",
+    })
+    response = app.test_client().post("/auth/token", json={"username": "lab_admin", "password": "bad"})
+    assert response.status_code == 401
+    assert emitted[0][0] == "api_authentication_failed"
+    assert "password" not in emitted[0][1]
