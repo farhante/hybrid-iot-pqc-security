@@ -171,6 +171,8 @@ services:
     env_file: .env
     environment:
       DETECTION_SERVICE_TOKEN: ${DETECTION_SERVICE_TOKEN:?Set DETECTION_SERVICE_TOKEN in .env}
+      SECURITY_EVENT_TOKEN: ${SECURITY_EVENT_TOKEN:?Set SECURITY_EVENT_TOKEN in .env}
+      SECURITY_EVENT_URL: http://security-event-collector:8080/events
     depends_on:
       - security-event-collector
     networks:
