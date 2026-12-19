@@ -1,6 +1,9 @@
 """MMS read-only REST API with password-hash login and short-lived JWT auth."""
+import json
 import os
 import sqlite3
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -11,6 +14,34 @@ from werkzeug.security import check_password_hash
 ALLOWED_METERS = {"METER-001", "METER-002", "METER-003"}
 
 
+def emit_security_event(event_type: str, details: dict, endpoint: str, token: str) -> bool:
+    """Send selected API detections to the private collector; do not include passwords/tokens."""
+    if event_type not in {"api_authentication_failed", "api_unauthorized"}:
+        return False
+    if not endpoint or len(token) < 32:
+        return False
+    safe_details = {}
+    for key in ("username", "path", "remote_addr"):
+        value = details.get(key)
+        if isinstance(value, str):
+            safe_details[key] = value[:128]
+    payload = json.dumps(
+        {"source": "api", "event_type": event_type, "details": safe_details},
+        separators=(",", ":"),
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=2) as response:
+            return response.status == 202
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return False
+
+
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.update(
@@ -19,6 +50,8 @@ def create_app(test_config=None):
         ADMIN_USERNAME=os.getenv("ADMIN_USERNAME", "lab_admin"),
         ADMIN_PASSWORD_HASH=os.getenv("ADMIN_PASSWORD_HASH", ""),
         DB_PATH=os.getenv("MMS_DB_PATH", "/data/telemetry.db"),
+        SECURITY_EVENT_URL=os.getenv("SECURITY_EVENT_URL", ""),
+        SECURITY_EVENT_TOKEN=os.getenv("SECURITY_EVENT_TOKEN", ""),
         JWT_ISSUER="abc-smart-energy-lab",
         JWT_AUDIENCE="abc-mms-api",
         JWT_TTL_SECONDS=600,
@@ -42,6 +75,8 @@ def create_app(test_config=None):
     def verify_bearer():
         auth = request.headers.get("Authorization", "")
         if not auth.startswith("Bearer "):
+            emit_security_event("api_unauthorized", {"path": request.path, "remote_addr": request.remote_addr},
+                               app.config["SECURITY_EVENT_URL"], app.config["SECURITY_EVENT_TOKEN"])
             return None
         token = auth[7:].strip()
         try:
@@ -54,9 +89,13 @@ def create_app(test_config=None):
                 options={"require": ["exp", "iat", "sub", "iss", "aud"]},
             )
             if claims.get("role") != "reader":
+                emit_security_event("api_unauthorized", {"path": request.path, "remote_addr": request.remote_addr},
+                                   app.config["SECURITY_EVENT_URL"], app.config["SECURITY_EVENT_TOKEN"])
                 return None
             return claims
         except jwt.InvalidTokenError:
+            emit_security_event("api_unauthorized", {"path": request.path, "remote_addr": request.remote_addr},
+                               app.config["SECURITY_EVENT_URL"], app.config["SECURITY_EVENT_TOKEN"])
             return None
 
     @app.get("/health")
@@ -76,6 +115,11 @@ def create_app(test_config=None):
             or username != app.config["ADMIN_USERNAME"]
             or not check_password_hash(app.config["ADMIN_PASSWORD_HASH"], password)
         ):
+            emit_security_event(
+                "api_authentication_failed",
+                {"username": username if isinstance(username, str) else "", "remote_addr": request.remote_addr},
+                app.config["SECURITY_EVENT_URL"], app.config["SECURITY_EVENT_TOKEN"],
+            )
             return jsonify({"error": "invalid_credentials"}), 401
         now = datetime.now(timezone.utc)
         token = jwt.encode(
