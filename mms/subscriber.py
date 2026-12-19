@@ -3,6 +3,8 @@ import json
 import os
 import sqlite3
 import ssl
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -15,6 +17,8 @@ USERNAME = os.getenv("MQTT_USERNAME", "mms_sub")
 PASSWORD = os.getenv("MQTT_PASSWORD", "")
 MQTT_CA_CERT = os.getenv("MQTT_CA_CERT", "/certs/ca.crt")
 DB_PATH = Path(os.getenv("MMS_DB_PATH", "/data/telemetry.db"))
+SECURITY_EVENT_URL = os.getenv("SECURITY_EVENT_URL", "")
+SECURITY_EVENT_TOKEN = os.getenv("SECURITY_EVENT_TOKEN", "")
 MAX_PAYLOAD_BYTES = 4096
 
 if not PASSWORD:
@@ -40,9 +44,40 @@ CREATE TABLE IF NOT EXISTS telemetry (
 db.commit()
 
 
+def forward_security_event(event_type: str, fields: dict):
+    """Forward only detections to the internal collector; failure never blocks telemetry handling."""
+    if event_type not in {"telemetry_rejected", "replay_or_duplicate_detected"}:
+        return False
+    if not SECURITY_EVENT_URL or len(SECURITY_EVENT_TOKEN) < 32:
+        return False
+    allowed_keys = ("meter_id", "message_id", "sequence", "reason", "topic", "size")
+    details = {}
+    for key in allowed_keys:
+        if key in fields:
+            value = fields[key]
+            if isinstance(value, str):
+                details[key] = value[:256]
+            elif isinstance(value, (int, float, bool)) or value is None:
+                details[key] = value
+    payload = json.dumps({"source": "mms", "event_type": event_type, "details": details},
+                         separators=(",", ":")).encode("utf-8")
+    req = urllib.request.Request(
+        SECURITY_EVENT_URL,
+        data=payload,
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + SECURITY_EVENT_TOKEN},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=2) as response:
+            return response.status == 202
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return False
+
+
 def emit(event: str, **fields):
     print(json.dumps({"event": event, "time_utc": datetime.utcnow().isoformat() + "Z", **fields},
                      separators=(",", ":"), sort_keys=True), flush=True)
+    forward_security_event(event, fields)
 
 
 def on_connect(client, _userdata, _flags, reason_code, _properties):
