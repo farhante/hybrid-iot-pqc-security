@@ -10,18 +10,18 @@ A defensive, educational project exploring hybrid post-quantum cryptography (PQC
 - Prototype hybrid cryptographic protection and authenticated encryption.
 - Apply MQTT broker authentication and per-meter topic ACLs; transport TLS remains a planned stage.
 - Apply API authentication/authorization, replay controls and audit logging.
-- Detect suspicious events with deterministic rules and ML.
+- Detect suspicious events with deterministic rules and an Isolation Forest model trained on synthetic data.
 - Use a local LLM only to summarize evidence; it is not the authoritative detector.
 - Keep the AI agent restricted to allow-listed, read-only investigation tools and alert-only actions.
 - Validate controls using isolated, controlled attack simulations.
 
 ## Current implementation status
 
-**Committed on GitHub:** Stage 1 docs; Stage 2A MQTT authentication, per-meter ACLs and simulator; Stage 2C MMS subscriber with schema/range checks, SQLite persistence and replay detection; Stage 3 hybrid X25519 + ML-KEM-768 envelope prototype using HKDF-SHA256 and AES-256-GCM; Stage 4 read-only MMS REST API with hashed-password login and short-lived JWT; Stage 5 private security event collector with bounded event intake and deterministic detection rules. Unit tests and GitHub Actions workflows are present for crypto, MMS, API and collector components.
+**Committed on GitHub:** Stage 1 docs; Stage 2A MQTT authentication, per-meter ACLs and simulator; Stage 2C MMS subscriber with schema/range checks, SQLite persistence and replay detection; Stage 3 hybrid X25519 + ML-KEM-768 envelope prototype using HKDF-SHA256 and AES-256-GCM; Stage 4 read-only MMS REST API with hashed-password login and short-lived JWT; Stage 5 private security event collector with deterministic rules; Stage 6 synthetic baseline Isolation Forest detector behind an internal token-authenticated endpoint. Unit tests and GitHub Actions workflows are present for crypto, MMS, API, collector and detector.
 
-**Not yet validated locally:** Docker images have not yet been built/run in Kali. Actions run status still needs review. The event collector currently has testable ingestion/rules but does not yet receive automatic event forwarding from the MMS/API services. MQTT TLS, ML anomaly detection, AI agent and SIEM integration remain outstanding. API lab port is HTTP loopback only; do not expose it. Crypto is educational prototype only.
+**Not yet validated locally:** Docker images have not yet been built/run in Kali. Actions run status still needs review. The event collector is not yet automatically wired to emitters or detector, the AI investigation agent and SIEM integration remain outstanding. MQTT TLS remains outstanding. API lab port is HTTP loopback only; do not expose it. Crypto and ML are educational prototypes only.
 
-Guides: [MQTT lab](docs/stage-2-mqtt-lab.md), [Hybrid crypto lab](crypto/README.md), [MMS API lab](api/README.md), [Security event collector lab](security-telemetry/README.md).
+Guides: [MQTT lab](docs/stage-2-mqtt-lab.md), [Hybrid crypto lab](crypto/README.md), [MMS API lab](api/README.md), [Security event collector lab](security-telemetry/README.md), [ML detector lab](ai-agent/README.md).
 
 ## System at a glance
 
@@ -35,7 +35,7 @@ flowchart LR
   B --> C[Private Security Event Collector]
   S --> C
   A --> C
-  C --> R[Deterministic Rules - ML planned]
+  C --> R[Deterministic Rules - ML detector service]
   R --> G[AI Security Agent - read-only tools - planned]
   G --> L[Local LLM - evidence summary - planned]
   G --> H[SIEM Adapter - planned]
@@ -52,10 +52,10 @@ flowchart LR
 | 2C | MMS subscriber, validation, SQLite storage and replay detection | Code + tests committed; run pending |
 | 3 | Hybrid X25519 + ML-KEM-768 envelope with AEAD | Prototype + tests committed; run pending |
 | 4 | MMS REST API, hashed-password login, JWT and read-only telemetry query | Code + tests committed; run pending |
-| 5 | Private event collector and deterministic alert rules | Code + tests committed; event forwarding integration pending |
-| 6 | Anomaly detection and evaluation | Pending |
+| 5 | Private event collector and deterministic alert rules | Code + tests committed; event forwarding pending |
+| 6 | Synthetic baseline Isolation Forest detector | Code + tests committed; data pipeline integration pending |
 | 7 | Local LLM integration and read-only AI-agent orchestration | Pending |
-| 8 | SIEM adapter, attack simulations, container hardening and CI security checks | Partial: four test workflows |
+| 8 | SIEM adapter, attack simulations, container hardening and CI security checks | Partial: five test workflows |
 
 ## Repository layout
 
@@ -68,11 +68,11 @@ flowchart LR
 ├── crypto/                # Hybrid crypto prototype and tests
 ├── api/                   # JWT-protected read-only MMS REST API and lab guide
 ├── security-telemetry/     # Private collector, deterministic rules and tests
-├── ai-agent/              # ML, local LLM adapter and read-only orchestrator (next stages)
+├── ai-agent/               # Synthetic ML detector, internal service and tests
 ├── siem/                  # Splunk HEC and mock adapters (next stages)
 ├── scripts/               # Lab helpers
-├── docker-compose.yml      # Local isolated MQTT + MMS + API + collector lab
-└── .github/workflows/      # Crypto, MMS, API and collector test workflows
+├── docker-compose.yml      # Local isolated MQTT + MMS + API + collector + detector lab
+└── .github/workflows/      # Component test workflows
 ```
 
 ## Safety and security principles
@@ -82,7 +82,7 @@ flowchart LR
 - Never commit .env files, access tokens, private keys or sensitive customer data.
 - AI agent begins alert-only: no shell, private-key access, broker ACL modification or meter control.
 - Telemetry and log strings are untrusted input, including prompt-injection attempts.
-- Cryptographic profiles are prototypes; no FIPS validation or production-readiness claim is made.
+- Cryptographic profiles and ML are prototypes; no FIPS validation or production-readiness claim is made.
 
 ## Learning approach
 
