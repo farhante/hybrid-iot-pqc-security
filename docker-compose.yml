@@ -185,6 +185,32 @@ services:
     cap_drop:
       - ALL
 
+  ai-investigator:
+    build: ./ai-agent
+    container_name: abc-ai-investigator
+    command: ["python", "-u", "agent_service.py"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:?Set AGENT_SERVICE_TOKEN in .env}
+      SECURITY_EVENT_TOKEN: ${SECURITY_EVENT_TOKEN:?Set SECURITY_EVENT_TOKEN in .env}
+      ALERTS_URL: http://security-event-collector:8080/alerts
+      LOCAL_LLM_URL: ${LOCAL_LLM_URL:-}
+      LOCAL_LLM_MODEL: ${LOCAL_LLM_MODEL:-llama3.2}
+    depends_on:
+      - security-event-collector
+    networks:
+      - mqtt_lab
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
 networks:
   mqtt_lab:
     name: abc-mqtt-private-network
