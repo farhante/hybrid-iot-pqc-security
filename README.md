@@ -2,24 +2,30 @@
 
 **ABC Smart Energy — simulated smart-meter security lab**
 
-A defensive, educational project exploring hybrid post-quantum cryptography (PQC), MQTT-based telemetry, API security, machine-learning detection, a constrained local AI security agent, and SIEM alerting. The environment is simulated; it does not connect to real utility infrastructure.
+A defensive, educational project exploring hybrid post-quantum cryptography (PQC), MQTT telemetry, API security, machine-learning detection, a constrained local AI security agent, and SIEM alerting. All meters and data are simulated; this lab does not connect to real utility infrastructure.
 
-## Project objectives
+## Objectives
 
-- Simulate smart meters publishing telemetry over MQTT to a Metering Management System (MMS).
-- Protect telemetry using a hybrid cryptographic design and authenticated encryption.
-- Enforce MQTT TLS, broker authentication, topic ACLs, API authentication/authorization, replay controls, and audit logging.
-- Collect security events and detect anomalies with deterministic rules and ML.
+- Simulate smart meters publishing telemetry to a Metering Management System (MMS) over MQTT.
+- Prototype hybrid cryptographic protection and authenticated encryption.
+- Apply MQTT broker authentication and per-meter topic ACLs; add TLS in the next MQTT lab substage.
+- Apply API authentication/authorization, replay controls and audit logging.
+- Detect suspicious events with rules and ML.
 - Use a local LLM only to summarize evidence; it is not the authoritative detector.
-- Let the AI agent investigate using narrowly scoped, read-only tools and create alerts for a SIEM (Splunk HEC or mock receiver).
-- Test security controls through controlled attack simulations and document results.
+- Keep the AI agent restricted to allow-listed, read-only investigation tools and alert-only actions.
+- Validate controls using isolated, controlled attack simulations.
+
+## Current implementation status
+
+**Stage 2A — MQTT authentication, topic ACLs, and simulator foundation added to GitHub.** The compose lab publishes broker port 1883 only to host loopback (127.0.0.1) and confines services to a private Docker bridge. The initial MQTT transport is not TLS-protected yet; the lab guide explicitly scopes this to local testing. TLS on port 8883 and certificate validation are the next implementation step before expanding exposure.
+
+See [Stage 2 MQTT Lab Guide](docs/stage-2-mqtt-lab.md).
 
 ## System at a glance
 
 ```mermaid
 flowchart LR
   M[Smart Meter Simulators] -->|MQTT telemetry| B[Mosquitto Broker]
-  M -. hybrid payload protection .-> B
   B -->|authorized subscription| S[MMS Subscriber / Validation]
   S --> D[(Meter Data Store)]
   U[Admin / SOC Client] -->|HTTPS REST + auth| A[MMS API]
@@ -35,63 +41,51 @@ flowchart LR
   H --> X[Splunk HEC / Mock SIEM]
 ```
 
-## Planned data path
-
-1. A simulated meter creates telemetry with meter identity, sequence number, timestamp, and readings.
-2. The meter applies application-level protection (design phase) and publishes to its authorized MQTT topic over TLS.
-3. Mosquitto authenticates the client and enforces topic ACLs.
-4. MMS validates identity, cryptographic integrity, schema, timestamp, and sequence/replay conditions before accepting readings.
-5. MMS stores accepted readings. The API exposes only authorized operations to authenticated clients.
-6. Broker, MMS, API, crypto-validation, and database audit events are normalized for security detection.
-7. Rules and ML generate evidence-backed detections. The agent may query allow-listed read-only context and format an alert.
-8. Alerts are sent to Splunk HEC or a local mock receiver for lab validation.
-
-## Security boundaries and safety principles
-
-- No real meters, grid control, or operational utility systems are in scope.
-- The agent starts in alert-only mode; it cannot run shell commands, access private keys, change broker ACLs, or issue meter commands.
-- Telemetry, logs, and user-supplied text are untrusted input (including prompt-injection attempts).
-- Secrets, private keys, certificates with private material, `.env` files, tokens, and real customer data must never be committed.
-- Cryptographic choices are experimental implementation baselines, not a claim of FIPS validation or production readiness.
-
 ## Repository roadmap
 
-| Stage | Deliverable |
-|---|---|
-| 1 | Scope, architecture, data-flow and STRIDE threat model |
-| 2 | MQTT broker configuration, simulator, and MMS subscriber |
-| 3 | Lab PKI and hybrid cryptographic envelope/signature prototypes |
-| 4 | MMS REST API, authentication/authorization, and audit events |
-| 5 | Event collector, schema, and rule-based detections |
-| 6 | Unsupervised anomaly detection, then supervised evaluation |
-| 7 | Local LLM integration and read-only AI-agent orchestration |
-| 8 | SIEM adapter, attack simulations, Docker hardening, CI security checks |
+| Stage | Deliverable | Status |
+|---|---|---|
+| 1 | Scope, architecture, data-flow and STRIDE threat model | Docs committed |
+| 2A | Mosquitto, simulator containers, authentication and topic ACLs | Starter implementation committed |
+| 2B | Lab PKI, MQTT TLS 1.3 listener, certificate validation and TLS tests | Next |
+| 2C | MMS subscriber, payload validation and replay handling | Planned |
+| 3 | Hybrid cryptographic envelope/signature prototypes | Planned |
+| 4 | MMS REST API, authentication/authorization and audit events | Planned |
+| 5 | Event collector, schema and rule-based detections | Planned |
+| 6 | Anomaly detection and evaluation | Planned |
+| 7 | Local LLM integration and read-only AI-agent orchestration | Planned |
+| 8 | SIEM adapter, attack simulations, container hardening and CI security checks | Planned |
 
 ## Planned repository layout
 
 ```text
 .
-├── docs/                 # Architecture, data flow, threat model, controls, test plan
-├── meters/               # Simulated meter and telemetry generator
-├── mqtt/                 # Broker config and topic ACLs
-├── mms/                  # Subscriber, REST API, data persistence
-├── crypto/               # PQC/hybrid prototype, envelope, signatures, PKI
-├── security-telemetry/   # Event collector and event schemas
-├── ai-agent/             # Rules, ML, LLM adapter, read-only tools, orchestrator
-├── siem/                 # Splunk HEC and mock adapters
-├── tests/                # Unit, integration, and security tests
-├── scripts/              # Safe lab setup and test helpers
-├── .github/workflows/     # CI and security scanning
-└── docker-compose.yml     # Local container lab (added in staged implementation)
+├── docs/                  # Architecture, DFD, STRIDE, lab and security test plans
+├── meters/                # Synthetic telemetry publisher
+├── mqtt/                  # Mosquitto configuration and topic ACLs
+├── mms/                   # Subscriber, REST API, persistence (planned)
+├── crypto/                # Hybrid crypto prototype and PKI (planned)
+├── security-telemetry/     # Event collector and schemas (planned)
+├── ai-agent/              # Rules, ML, LLM adapter and orchestrator (planned)
+├── siem/                  # Splunk HEC and mock adapters (planned)
+├── tests/                 # Unit, integration and security tests (planned)
+├── scripts/               # Lab helpers
+├── docker-compose.yml      # Local isolated MQTT lab
+└── .github/workflows/      # CI/security scanning (planned)
 ```
 
-## Working method
+## Safety and security principles
 
-We will implement this in small increments, explaining each configuration and command, then run it in the Kali Linux VM. Development will focus on security concepts and test evidence rather than teaching general application development.
+- Synthetic meter identities, readings, passwords and keys only.
+- Keep tests isolated to systems you own and are authorized to assess.
+- Never commit .env files, access tokens, private keys or sensitive customer data.
+- AI agent begins alert-only: no shell, private-key access, broker ACL modification or meter control.
+- Telemetry and log strings are untrusted input, including prompt-injection attempts.
+- Cryptographic profiles are prototypes; no FIPS validation or production-readiness claim is made.
 
-## Status
+## Learning approach
 
-**Stage 1 — repository foundation and security design.** Components will be added incrementally after the documentation baseline is reviewed.
+We implement in small steps, explain commands/configurations and validate security outcomes in the Kali Linux lab VM. The focus is cybersecurity, architecture, controls and test evidence—not general-purpose application development.
 
 ## References
 
