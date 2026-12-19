@@ -116,6 +116,32 @@ services:
     cap_drop:
       - ALL
 
+  mms-api:
+    build: ./api
+    container_name: abc-mms-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      API_JWT_SECRET: ${API_JWT_SECRET:?Set API_JWT_SECRET in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in .env}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set ADMIN_PASSWORD_HASH in .env}
+      MMS_DB_PATH: /data/telemetry.db
+    ports:
+      - "127.0.0.1:5001:5000"
+    depends_on:
+      - mms-subscriber
+    networks:
+      - mqtt_lab
+    volumes:
+      - mms_data:/data:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
 networks:
   mqtt_lab:
     name: abc-mqtt-private-network
