@@ -6,11 +6,14 @@ services:
     container_name: abc-mqtt-broker
     restart: unless-stopped
     ports:
-      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:8883:8883"
     volumes:
       - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./mqtt/aclfile:/mosquitto/config/aclfile:ro
       - ./secrets/mosquitto.passwd:/mosquitto/config/passwd:ro
+      - ./secrets/pki/ca.crt:/mosquitto/certs/ca.crt:ro
+      - ./secrets/pki/broker.crt:/mosquitto/certs/broker.crt:ro
+      - ./secrets/pki/broker.key:/mosquitto/certs/broker.key:ro
       - mosquitto_data:/mosquitto/data
     networks:
       - mqtt_lab
@@ -32,7 +35,7 @@ services:
       MQTT_USERNAME: METER-001
       MQTT_PASSWORD: ${METER_001_PASSWORD:?Set METER_001_PASSWORD in .env}
       MQTT_HOST: broker
-      MQTT_PORT: 1883
+      MQTT_PORT: 8883
     depends_on:
       - broker
     networks:
@@ -55,7 +58,7 @@ services:
       MQTT_USERNAME: METER-002
       MQTT_PASSWORD: ${METER_002_PASSWORD:?Set METER_002_PASSWORD in .env}
       MQTT_HOST: broker
-      MQTT_PORT: 1883
+      MQTT_PORT: 8883
     depends_on:
       - broker
     networks:
@@ -78,7 +81,7 @@ services:
       MQTT_USERNAME: METER-003
       MQTT_PASSWORD: ${METER_003_PASSWORD:?Set METER_003_PASSWORD in .env}
       MQTT_HOST: broker
-      MQTT_PORT: 1883
+      MQTT_PORT: 8883
     depends_on:
       - broker
     networks:
@@ -100,7 +103,7 @@ services:
       MQTT_USERNAME: mms_sub
       MQTT_PASSWORD: ${MMS_SUB_PASSWORD:?Set MMS_SUB_PASSWORD in .env}
       MQTT_HOST: broker
-      MQTT_PORT: 1883
+      MQTT_PORT: 8883
       MMS_DB_PATH: /data/telemetry.db
     depends_on:
       - broker
