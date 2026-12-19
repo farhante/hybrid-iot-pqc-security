@@ -163,7 +163,8 @@ def create_app(test_config=None):
         db_path = Path(app.config["DB_PATH"])
         if not db_path.exists():
             return jsonify({"items": [], "count": 0})
-        with sqlite3.connect(db_path) as connection:
+        # Open SQLite strictly read-only; API container's shared data volume is mounted :ro.
+        with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(query, params).fetchall()
         return jsonify({"items": [dict(row) for row in rows], "count": len(rows)})
