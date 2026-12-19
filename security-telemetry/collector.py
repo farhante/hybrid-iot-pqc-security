@@ -1,7 +1,9 @@
-"""Private lab security-event collector with token-authenticated ingestion and deterministic rules."""
+"""Private lab security-event collector with token-authenticated intake and rules."""
 import json
 import os
 import sqlite3
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from flask import Flask, jsonify, request
@@ -25,12 +27,31 @@ def evaluate_event(event_type: str):
     return {"rule_id": rule_id, "severity": severity, "title": title}
 
 
+def forward_to_siem(event: dict, endpoint: str, token: str) -> bool:
+    """Forward detection to private SIEM adapter using a separate bearer secret."""
+    if not endpoint or len(token) < 32:
+        return False
+    req = urllib.request.Request(
+        endpoint,
+        data=json.dumps(event, separators=(",", ":")).encode("utf-8"),
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + token},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=3) as response:
+            return response.status == 202
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return False
+
+
 def create_app(test_config=None):
     app = Flask(__name__)
     app.config.update(
         MAX_CONTENT_LENGTH=8192,
         EVENT_TOKEN=os.getenv("SECURITY_EVENT_TOKEN", ""),
         DB_PATH=os.getenv("SECURITY_EVENTS_DB", "/data/events.db"),
+        SIEM_URL=os.getenv("SIEM_URL", ""),
+        SIEM_ADAPTER_TOKEN=os.getenv("SIEM_ADAPTER_TOKEN", ""),
     )
     if test_config:
         app.config.update(test_config)
@@ -113,7 +134,20 @@ def create_app(test_config=None):
                  detection["severity"] if detection else None,
                  detection["rule_id"] if detection else None, details_json),
             )
-        return jsonify({"accepted": True, "detection": detection}), 202
+        forwarded = False
+        if detection:
+            siem_event = {
+                "source": "collector",
+                "event_type": event_type,
+                "severity": detection["severity"],
+                "rule_id": detection["rule_id"],
+                "received_at": received_at,
+                "details": details,
+            }
+            forwarded = forward_to_siem(
+                siem_event, app.config["SIEM_URL"], app.config["SIEM_ADAPTER_TOKEN"]
+            )
+        return jsonify({"accepted": True, "detection": detection, "siem_forwarded": forwarded}), 202
 
     return app
 
