@@ -1,0 +1,100 @@
+name: abc-smart-energy-lab
+
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    container_name: abc-mqtt-broker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mqtt/aclfile:/mosquitto/config/aclfile:ro
+      - ./secrets/mosquitto.passwd:/mosquitto/config/passwd:ro
+      - mosquitto_data:/mosquitto/data
+    networks:
+      - mqtt_lab
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  meter-001:
+    build: ./meters
+    container_name: abc-meter-001
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      METER_ID: METER-001
+      MQTT_USERNAME: METER-001
+      MQTT_PASSWORD: ${METER_001_PASSWORD:?Set METER_001_PASSWORD in .env}
+      MQTT_HOST: broker
+      MQTT_PORT: 1883
+    depends_on:
+      - broker
+    networks:
+      - mqtt_lab
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  meter-002:
+    build: ./meters
+    container_name: abc-meter-002
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      METER_ID: METER-002
+      MQTT_USERNAME: METER-002
+      MQTT_PASSWORD: ${METER_002_PASSWORD:?Set METER_002_PASSWORD in .env}
+      MQTT_HOST: broker
+      MQTT_PORT: 1883
+    depends_on:
+      - broker
+    networks:
+      - mqtt_lab
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  meter-003:
+    build: ./meters
+    container_name: abc-meter-003
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      METER_ID: METER-003
+      MQTT_USERNAME: METER-003
+      MQTT_PASSWORD: ${METER_003_PASSWORD:?Set METER_003_PASSWORD in .env}
+      MQTT_HOST: broker
+      MQTT_PORT: 1883
+    depends_on:
+      - broker
+    networks:
+      - mqtt_lab
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  mqtt_lab:
+    name: abc-mqtt-private-network
+    driver: bridge
+
+volumes:
+  mosquitto_data:
