@@ -91,6 +91,31 @@ services:
     cap_drop:
       - ALL
 
+  mms-subscriber:
+    build: ./mms
+    container_name: abc-mms-subscriber
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MQTT_USERNAME: mms_sub
+      MQTT_PASSWORD: ${MMS_SUB_PASSWORD:?Set MMS_SUB_PASSWORD in .env}
+      MQTT_HOST: broker
+      MQTT_PORT: 1883
+      MMS_DB_PATH: /data/telemetry.db
+    depends_on:
+      - broker
+    networks:
+      - mqtt_lab
+    volumes:
+      - mms_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
 networks:
   mqtt_lab:
     name: abc-mqtt-private-network
@@ -98,3 +123,4 @@ networks:
 
 volumes:
   mosquitto_data:
+  mms_data:
