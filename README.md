@@ -8,7 +8,7 @@ A defensive, educational project exploring hybrid post-quantum cryptography (PQC
 
 - Simulate smart meters publishing telemetry to a Metering Management System (MMS) over MQTT.
 - Prototype hybrid cryptographic protection and authenticated encryption.
-- Apply MQTT broker authentication and per-meter topic ACLs; transport TLS configuration remains a next stage.
+- Apply MQTT broker authentication and per-meter topic ACLs; transport TLS remains a planned stage.
 - Apply API authentication/authorization, replay controls and audit logging.
 - Detect suspicious events with rules and ML.
 - Use a local LLM only to summarize evidence; it is not the authoritative detector.
@@ -17,11 +17,11 @@ A defensive, educational project exploring hybrid post-quantum cryptography (PQC
 
 ## Current implementation status
 
-**Committed on GitHub:** Stage 1 docs; Stage 2A MQTT broker auth, topic ACLs and simulator; Stage 2C MMS subscriber with schema/range checks, SQLite persistence and duplicate/replay detection; Stage 3 hybrid X25519 + ML-KEM-768 envelope prototype with HKDF-SHA256 and AES-256-GCM; crypto and MMS unit tests; GitHub Actions workflows for both test suites.
+**Committed on GitHub:** Stage 1 docs; Stage 2A MQTT broker authentication, per-meter ACLs and simulator; Stage 2C MMS subscriber with schema/range checks, SQLite persistence and duplicate/replay detection; Stage 3 hybrid X25519 + ML-KEM-768 envelope prototype using HKDF-SHA256 and AES-256-GCM; Stage 4 read-only MMS REST API with hashed-password login, short-lived JWTs and query filtering. Unit tests and GitHub Actions workflows exist for crypto, MMS validation and API.
 
-**Not yet validated locally:** Docker containers have not yet been built/run in the Kali VM. The GitHub Actions runs need checking. TLS, API server, event pipeline, ML detection, agent and SIEM stages remain outstanding. Crypto is educational prototype only and is not a production protocol or TLS replacement.
+**Not yet validated locally:** Containers have not yet been built/run in Kali. The Actions workflow results need checking. MQTT TLS, security event collector/rules, ML anomaly detection, AI agent and SIEM integration remain outstanding. The API's local lab port is HTTP loopback only; do not expose it beyond the machine. Cryptography is educational prototype only.
 
-See [Stage 2 MQTT Lab Guide](docs/stage-2-mqtt-lab.md) and [Hybrid Crypto Lab](crypto/README.md).
+Guides: [MQTT lab](docs/stage-2-mqtt-lab.md), [Hybrid crypto lab](crypto/README.md), [MMS API lab](api/README.md).
 
 ## System at a glance
 
@@ -30,7 +30,7 @@ flowchart LR
   M[Smart Meter Simulators] -->|MQTT telemetry| B[Mosquitto Broker]
   B -->|authorized subscription| S[MMS Subscriber / Validation]
   S --> D[(SQLite Meter Data Store)]
-  U[Admin / SOC Client] -->|HTTPS REST + auth| A[MMS API - planned]
+  U[Admin / SOC Client] -->|REST + JWT - local HTTP lab only| A[MMS API]
   A --> D
   B --> C[Security Event Collector - planned]
   S --> C
@@ -50,29 +50,30 @@ flowchart LR
 | 1 | Scope, architecture, data-flow and STRIDE threat model | Docs committed |
 | 2A | Mosquitto, simulator containers, authentication and topic ACLs | Committed; local run pending |
 | 2B | Lab PKI, MQTT TLS, certificate validation and TLS tests | Pending |
-| 2C | MMS subscriber, validation, SQLite storage and replay detection | Code + unit tests committed; run pending |
-| 3 | Hybrid X25519 + ML-KEM-768 envelope with AEAD | Prototype + unit tests committed; run pending |
-| 4 | MMS REST API, authentication/authorization and audit events | Pending |
+| 2C | MMS subscriber, validation, SQLite storage and replay detection | Code + tests committed; run pending |
+| 3 | Hybrid X25519 + ML-KEM-768 envelope with AEAD | Prototype + tests committed; run pending |
+| 4 | MMS REST API, hashed-password login, JWT and read-only telemetry query | Code + tests committed; run pending |
 | 5 | Event collector, schema and rule-based detections | Pending |
 | 6 | Anomaly detection and evaluation | Pending |
 | 7 | Local LLM integration and read-only AI-agent orchestration | Pending |
-| 8 | SIEM adapter, attack simulations, container hardening and CI security checks | Partial: two unit-test workflows |
+| 8 | SIEM adapter, attack simulations, container hardening and CI security checks | Partial: three test workflows |
 
 ## Repository layout
 
 ```text
 .
-├── docs/                  # Architecture, DFD, STRIDE, lab and security test plans
+├── docs/                  # Architecture, DFD, STRIDE, MQTT lab and test plan
 ├── meters/                # Synthetic telemetry publisher
 ├── mqtt/                  # Mosquitto configuration and topic ACLs
 ├── mms/                   # MQTT subscriber, validation, SQLite persistence and tests
 ├── crypto/                # Hybrid crypto prototype and tests
+├── api/                   # JWT-protected read-only MMS REST API and lab guide
 ├── security-telemetry/     # Event collector and schemas (next stages)
 ├── ai-agent/              # Rules, ML, LLM adapter and orchestrator (next stages)
 ├── siem/                  # Splunk HEC and mock adapters (next stages)
 ├── scripts/               # Lab helpers
-├── docker-compose.yml      # Local isolated MQTT + MMS lab
-└── .github/workflows/      # Crypto and MMS test workflows
+├── docker-compose.yml      # Local isolated MQTT + MMS + API lab
+└── .github/workflows/      # Crypto, MMS and API test workflows
 ```
 
 ## Safety and security principles
