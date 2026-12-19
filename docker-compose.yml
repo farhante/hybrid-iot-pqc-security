@@ -142,6 +142,28 @@ services:
     cap_drop:
       - ALL
 
+  security-event-collector:
+    build: ./security-telemetry
+    container_name: abc-security-event-collector
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SECURITY_EVENT_TOKEN: ${SECURITY_EVENT_TOKEN:?Set SECURITY_EVENT_TOKEN in .env}
+      SECURITY_EVENTS_DB: /data/events.db
+    depends_on:
+      - broker
+    networks:
+      - mqtt_lab
+    volumes:
+      - security_events_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
 networks:
   mqtt_lab:
     name: abc-mqtt-private-network
@@ -150,3 +172,4 @@ networks:
 volumes:
   mosquitto_data:
   mms_data:
+  security_events_data:
