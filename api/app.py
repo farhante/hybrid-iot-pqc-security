@@ -127,9 +127,7 @@ def create_app(test_config=None):
     return app
 
 
-app = create_app()
-
 if __name__ == "__main__":
-    # Lab-only HTTP binding to container interface; host port is loopback-only in Compose.
-    # Use the TLS reverse-proxy stage before any non-local exposure.
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    # Lab-only HTTP binding; host port is loopback-only in Compose.
+    # Gunicorn serves the factory in the container; use TLS proxy before non-local exposure.
+    create_app().run(host="0.0.0.0", port=5000, debug=False)
