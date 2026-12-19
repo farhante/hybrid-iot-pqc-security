@@ -13,19 +13,31 @@ if [ -e ca.key ] || [ -e ca.crt ] || [ -e broker.key ] || [ -e broker.crt ]; the
 fi
 
 umask 077
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ca.key
-openssl req -x509 -new -key ca.key -sha256 -days 3650 \
-  -subj '/CN=ABC Smart Energy Lab Local CA' -out ca.crt
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out ca.key
 
-openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out broker.key
+cat > ca-extensions.cnf <<'EOF'
+[ca_ext]
+basicConstraints=critical,CA:TRUE
+keyUsage=critical,keyCertSign,cRLSign
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid:always
+EOF
+
+openssl req -x509 -new -key ca.key -sha256 -days 3650 \
+  -subj '/CN=ABC Smart Energy Lab Local CA' \
+  -extfile ca-extensions.cnf -extensions ca_ext -out ca.crt
+
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out broker.key
 openssl req -new -key broker.key -subj '/CN=broker' -out broker.csr
 
 cat > server-extensions.cnf <<'EOF'
 [server_cert]
-basicConstraints=CA:FALSE
-keyUsage=digitalSignature
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
 extendedKeyUsage=serverAuth
 subjectAltName=@alt_names
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid,issuer
 
 [alt_names]
 DNS.1=broker
@@ -36,11 +48,12 @@ EOF
 openssl x509 -req -in broker.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -out broker.crt -days 825 -sha256 -extfile server-extensions.cnf -extensions server_cert
 
-# Broker must be able to read its private key; local secrets directory remains owner-only.
+# Broker needs to read its server private key inside its container. The parent
+# secrets/pki directory remains owner-only on the host and all files are Git-ignored.
 chmod 600 ca.key
 chmod 644 ca.crt broker.crt broker.key
 rm -f broker.csr
 
 printf '%s\n' 'Local CA and broker certificate created in secrets/pki/.'
-printf '%s\n' 'The broker certificate SAN includes DNS:broker. CA and private key files are ignored by Git.'
-printf '%s\n' 'Keep this PKI local to your lab; regenerate/rotate it if the private key is exposed.'
+printf '%s\n' 'The broker certificate SAN includes DNS:broker and IP:127.0.0.1.'
+printf '%s\n' 'CA and private key files are ignored by Git. Keep this PKI local; rotate it if exposed.'
