@@ -1,0 +1,3 @@
+cryptography==46.0.3
+pqcrypto==0.4.0
+pytest==9.0.2
