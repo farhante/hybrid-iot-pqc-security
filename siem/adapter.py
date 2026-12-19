@@ -54,13 +54,39 @@ def create_app(test_config=None):
           )
         """)
 
+    def authenticated():
+        return request.headers.get("Authorization", "") == "Bearer " + app.config["ADAPTER_TOKEN"]
+
     @app.get("/health")
     def health():
         return jsonify({"status": "ok", "service": "siem-adapter"})
 
+    @app.get("/events")
+    def list_events():
+        if not authenticated():
+            return jsonify({"error": "unauthorized"}), 401
+        try:
+            limit = int(request.args.get("limit", "50"))
+        except ValueError:
+            return jsonify({"error": "invalid_limit"}), 400
+        limit = max(1, min(limit, 200))
+        with sqlite3.connect(db_path) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                "SELECT id, received_at, event_json, splunk_forwarded FROM events ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        items = []
+        for row in rows:
+            item = dict(row)
+            item["event"] = json.loads(item.pop("event_json"))
+            item["splunk_forwarded"] = bool(item["splunk_forwarded"])
+            items.append(item)
+        return jsonify({"items": items, "count": len(items)})
+
     @app.post("/ingest")
     def ingest():
-        if request.headers.get("Authorization", "") != "Bearer " + app.config["ADAPTER_TOKEN"]:
+        if not authenticated():
             return jsonify({"error": "unauthorized"}), 401
         event = request.get_json(silent=True)
         if not isinstance(event, dict):
@@ -80,7 +106,6 @@ def create_app(test_config=None):
                 "INSERT INTO events (received_at, event_json, splunk_forwarded) VALUES (?, ?, ?)",
                 (received_at, event_json, int(forwarded)),
             )
-        # If HEC is not configured or unavailable, the event is retained in local mock storage.
         return jsonify({"accepted": True, "mode": "splunk_hec" if forwarded else "local_mock",
                         "splunk_forwarded": forwarded}), 202
 
