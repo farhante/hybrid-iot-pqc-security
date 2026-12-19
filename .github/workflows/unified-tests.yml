@@ -1,0 +1,41 @@
+name: Unified component test suite
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crypto/**"
+      - "mms/**"
+      - "api/**"
+      - "security-telemetry/**"
+      - "ai-agent/**"
+      - "siem/**"
+      - "scripts/run-unit-tests.sh"
+      - ".github/workflows/unified-tests.yml"
+  pull_request:
+    paths:
+      - "crypto/**"
+      - "mms/**"
+      - "api/**"
+      - "security-telemetry/**"
+      - "ai-agent/**"
+      - "siem/**"
+      - "scripts/run-unit-tests.sh"
+      - ".github/workflows/unified-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  all-component-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run complete unit test suite
+        run: |
+          chmod +x scripts/run-unit-tests.sh
+          ./scripts/run-unit-tests.sh
