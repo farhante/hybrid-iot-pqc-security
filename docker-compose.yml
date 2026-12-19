@@ -40,6 +40,8 @@ services:
       - broker
     networks:
       - mqtt_lab
+    volumes:
+      - ./secrets/pki/ca.crt:/certs/ca.crt:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -63,6 +65,8 @@ services:
       - broker
     networks:
       - mqtt_lab
+    volumes:
+      - ./secrets/pki/ca.crt:/certs/ca.crt:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -86,6 +90,8 @@ services:
       - broker
     networks:
       - mqtt_lab
+    volumes:
+      - ./secrets/pki/ca.crt:/certs/ca.crt:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -105,12 +111,16 @@ services:
       MQTT_HOST: broker
       MQTT_PORT: 8883
       MMS_DB_PATH: /data/telemetry.db
+      SECURITY_EVENT_URL: http://security-event-collector:8080/events
+      SECURITY_EVENT_TOKEN: ${SECURITY_EVENT_TOKEN:?Set SECURITY_EVENT_TOKEN in .env}
     depends_on:
       - broker
+      - security-event-collector
     networks:
       - mqtt_lab
     volumes:
       - mms_data:/data
+      - ./secrets/pki/ca.crt:/certs/ca.crt:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -129,10 +139,13 @@ services:
       ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in .env}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:?Set ADMIN_PASSWORD_HASH in .env}
       MMS_DB_PATH: /data/telemetry.db
+      SECURITY_EVENT_URL: http://security-event-collector:8080/events
+      SECURITY_EVENT_TOKEN: ${SECURITY_EVENT_TOKEN:?Set SECURITY_EVENT_TOKEN in .env}
     ports:
       - "127.0.0.1:5001:5000"
     depends_on:
       - mms-subscriber
+      - security-event-collector
     networks:
       - mqtt_lab
     volumes:
