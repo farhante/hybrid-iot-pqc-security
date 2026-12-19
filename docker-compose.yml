@@ -142,6 +142,28 @@ services:
     cap_drop:
       - ALL
 
+  siem-adapter:
+    build: ./siem
+    container_name: abc-siem-adapter
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SIEM_ADAPTER_TOKEN: ${SIEM_ADAPTER_TOKEN:?Set SIEM_ADAPTER_TOKEN in .env}
+      SIEM_EVENTS_DB: /data/siem-events.db
+      SPLUNK_HEC_URL: ${SPLUNK_HEC_URL:-}
+      SPLUNK_HEC_TOKEN: ${SPLUNK_HEC_TOKEN:-}
+    networks:
+      - mqtt_lab
+    volumes:
+      - siem_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
   security-event-collector:
     build: ./security-telemetry
     container_name: abc-security-event-collector
@@ -150,8 +172,11 @@ services:
     environment:
       SECURITY_EVENT_TOKEN: ${SECURITY_EVENT_TOKEN:?Set SECURITY_EVENT_TOKEN in .env}
       SECURITY_EVENTS_DB: /data/events.db
+      SIEM_URL: http://siem-adapter:8092/ingest
+      SIEM_ADAPTER_TOKEN: ${SIEM_ADAPTER_TOKEN:?Set SIEM_ADAPTER_TOKEN in .env}
     depends_on:
       - broker
+      - siem-adapter
     networks:
       - mqtt_lab
     volumes:
@@ -220,3 +245,4 @@ volumes:
   mosquitto_data:
   mms_data:
   security_events_data:
+  siem_data:
