@@ -6,6 +6,20 @@ The private SIEM adapter accepts authenticated normalized alert records from the
 
 Leave `SPLUNK_HEC_URL` and `SPLUNK_HEC_TOKEN` blank in local `.env`. The adapter retains incoming alerts locally and responds with `mode: local_mock`. No host port is published.
 
+To inspect stored mock events without exposing the service port, run this in Kali:
+
+```bash
+docker exec -i abc-siem-adapter python - <<'PY'
+import json, os, urllib.request
+req = urllib.request.Request(
+    "http://127.0.0.1:8092/events?limit=20",
+    headers={"Authorization": "Bearer " + os.environ["SIEM_ADAPTER_TOKEN"]},
+    method="GET"
+)
+print(urllib.request.urlopen(req, timeout=3).read().decode())
+PY
+```
+
 ## Optional Splunk HEC mode
 
 Configure locally:
