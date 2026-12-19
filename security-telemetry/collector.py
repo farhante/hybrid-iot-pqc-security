@@ -4,7 +4,6 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-
 from flask import Flask, jsonify, request
 
 EVENT_RULES = {
@@ -14,6 +13,7 @@ EVENT_RULES = {
     "mqtt_acl_denied": ("MEDIUM", "DET-MQTT-003", "MQTT topic authorization denied"),
     "api_authentication_failed": ("MEDIUM", "DET-API-001", "API login authentication failure"),
     "api_unauthorized": ("LOW", "DET-API-002", "API access attempt without valid authorization"),
+    "ml_anomaly_detected": ("HIGH", "DET-ML-001", "ML detector flagged anomalous synthetic telemetry"),
 }
 
 
@@ -52,15 +52,39 @@ def create_app(test_config=None):
             )
         """)
 
+    def authenticated():
+        authorization = request.headers.get("Authorization", "")
+        return bool(app.config["EVENT_TOKEN"]) and authorization == "Bearer " + app.config["EVENT_TOKEN"]
+
     @app.get("/health")
     def health():
         return jsonify({"status": "ok", "service": "security-event-collector"})
 
+    @app.get("/alerts")
+    def alerts():
+        if not authenticated():
+            return jsonify({"error": "unauthorized"}), 401
+        try:
+            limit = int(request.args.get("limit", "50"))
+        except ValueError:
+            return jsonify({"error": "invalid_limit"}), 400
+        limit = max(1, min(limit, 200))
+        with sqlite3.connect(db_path) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                "SELECT id, received_at, source, event_type, severity, rule_id, details_json "
+                "FROM events WHERE severity IS NOT NULL ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        items = []
+        for row in rows:
+            item = dict(row)
+            item["details"] = json.loads(item.pop("details_json"))
+            items.append(item)
+        return jsonify({"items": items, "count": len(items)})
+
     @app.post("/events")
     def ingest():
-        authorization = request.headers.get("Authorization", "")
-        expected = "Bearer " + app.config["EVENT_TOKEN"]
-        if not app.config["EVENT_TOKEN"] or authorization != expected:
+        if not authenticated():
             return jsonify({"error": "unauthorized"}), 401
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
@@ -76,7 +100,6 @@ def create_app(test_config=None):
             return jsonify({"error": "invalid_event_type"}), 400
         if not isinstance(details, dict):
             return jsonify({"error": "details_must_be_object"}), 400
-        # Bound detail payload and keep untrusted values as JSON data, never commands.
         details_json = json.dumps(details, separators=(",", ":"), ensure_ascii=True)
         if len(details_json) > 4096:
             return jsonify({"error": "details_too_large"}), 413
