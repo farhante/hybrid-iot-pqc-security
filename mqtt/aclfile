@@ -1,0 +1,15 @@
+# Mosquitto ACLs. MQTT usernames must exactly match meter IDs.
+# A meter can publish only to its own telemetry topic.
+
+user METER-001
+topic write meters/METER-001/telemetry
+
+user METER-002
+topic write meters/METER-002/telemetry
+
+user METER-003
+topic write meters/METER-003/telemetry
+
+# MMS subscriber is read-only to all simulated meter telemetry.
+user mms_sub
+topic read meters/+/telemetry
