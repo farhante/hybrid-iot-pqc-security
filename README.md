@@ -82,7 +82,7 @@ flowchart LR
 - Telemetry and log strings are untrusted input, including prompt-injection attempts.
 - Cryptographic profiles, ML and AI behavior are prototypes; no FIPS validation or production-readiness claim is made.
 
-## Learning approach
+## Run unit tests locally\n\nFrom Kali Linux, run the unified test helper (it creates an ignored Python virtual environment and installs each component's pinned requirements):\n\n```bash\nchmod +x scripts/run-unit-tests.sh\n./scripts/run-unit-tests.sh\n```\n\nThe test suite is code-level only; it does not substitute for building and exercising the Docker Compose lab.\n\n## Learning approach
 
 We implement in small steps, explain commands/configurations and validate security outcomes in the Kali Linux lab VM. The focus is cybersecurity, architecture, controls and test evidence—not general-purpose application development.
 
