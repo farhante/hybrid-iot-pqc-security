@@ -1,4 +1,3 @@
-import json
 from adapter import create_app, forward_to_splunk
 
 
@@ -19,11 +18,18 @@ def test_mock_adapter_ingests_and_persists_event(tmp_path, monkeypatch):
         "rule_id": "DET-ML-001",
         "details": {"meter_id": "METER-001", "synthetic": True},
     }
+    headers = {"Authorization": "Bearer adapter-test-token"}
     assert client.post("/ingest", json=event).status_code == 401
-    response = client.post("/ingest", json=event, headers={"Authorization": "Bearer adapter-test-token"})
+    response = client.post("/ingest", json=event, headers=headers)
     assert response.status_code == 202
     assert response.json["mode"] == "local_mock"
     assert response.json["splunk_forwarded"] is False
+
+    assert client.get("/events").status_code == 401
+    listed = client.get("/events?limit=10", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json["count"] == 1
+    assert listed.json["items"][0]["event"]["rule_id"] == "DET-ML-001"
 
 
 def test_event_schema_is_validated(tmp_path):
