@@ -1,7 +1,8 @@
-"""MMS MQTT subscriber with schema checks, SQLite persistence and replay detection."""
+"""MMS MQTT TLS subscriber with schema checks, SQLite persistence and replay detection."""
 import json
 import os
 import sqlite3
+import ssl
 from datetime import datetime
 from pathlib import Path
 
@@ -9,14 +10,17 @@ import paho.mqtt.client as mqtt
 from validation import validate
 
 BROKER = os.getenv("MQTT_HOST", "broker")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
+PORT = int(os.getenv("MQTT_PORT", "8883"))
 USERNAME = os.getenv("MQTT_USERNAME", "mms_sub")
 PASSWORD = os.getenv("MQTT_PASSWORD", "")
+MQTT_CA_CERT = os.getenv("MQTT_CA_CERT", "/certs/ca.crt")
 DB_PATH = Path(os.getenv("MMS_DB_PATH", "/data/telemetry.db"))
 MAX_PAYLOAD_BYTES = 4096
 
 if not PASSWORD:
     raise SystemExit("MMS MQTT_PASSWORD is required; provide it through local .env.")
+if not os.path.isfile(MQTT_CA_CERT):
+    raise SystemExit("MQTT CA certificate not found; run scripts/generate-mqtt-certs.sh first.")
 
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 db = sqlite3.connect(DB_PATH, check_same_thread=False)
@@ -44,7 +48,7 @@ def emit(event: str, **fields):
 def on_connect(client, _userdata, _flags, reason_code, _properties):
     if reason_code == 0:
         client.subscribe("meters/+/telemetry", qos=1)
-        emit("mms_connected", broker=BROKER, subscription="meters/+/telemetry")
+        emit("mms_connected", broker=BROKER, subscription="meters/+/telemetry", transport="mqtt_tls_1_3")
     else:
         emit("mms_connect_failed", reason=str(reason_code))
 
@@ -73,6 +77,10 @@ def on_message(_client, _userdata, message):
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="abc-mms-subscriber", protocol=mqtt.MQTTv5)
 client.username_pw_set(USERNAME, PASSWORD)
+tls_context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=MQTT_CA_CERT)
+tls_context.minimum_version = ssl.TLSVersion.TLSv1_3
+tls_context.maximum_version = ssl.TLSVersion.TLSv1_3
+client.tls_set_context(tls_context)  # certificate and broker hostname validation enabled
 client.on_connect = on_connect
 client.on_message = on_message
 client.connect(BROKER, PORT, keepalive=30)
