@@ -164,6 +164,25 @@ services:
     cap_drop:
       - ALL
 
+  ml-detector:
+    build: ./ai-agent
+    container_name: abc-ml-detector
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DETECTION_SERVICE_TOKEN: ${DETECTION_SERVICE_TOKEN:?Set DETECTION_SERVICE_TOKEN in .env}
+    depends_on:
+      - security-event-collector
+    networks:
+      - mqtt_lab
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
 networks:
   mqtt_lab:
     name: abc-mqtt-private-network
