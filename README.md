@@ -8,7 +8,7 @@ A defensive, educational project exploring hybrid post-quantum cryptography (PQC
 
 - Simulate smart meters publishing telemetry to a Metering Management System (MMS) over MQTT.
 - Prototype hybrid post-quantum + classical cryptographic protection and authenticated encryption.
-- Apply MQTT broker authentication and per-meter topic ACLs; transport TLS remains a planned stage.
+- Apply MQTT TLS 1.3, broker authentication and per-meter topic ACLs.
 - Apply API authentication/authorization, replay controls and audit logging.
 - Detect suspicious events with deterministic rules and an Isolation Forest model trained on synthetic data.
 - Use an optional local LLM only to summarize evidence; it is not the authoritative detector.
@@ -17,17 +17,17 @@ A defensive, educational project exploring hybrid post-quantum cryptography (PQC
 
 ## Current implementation status
 
-**Committed on GitHub:** Stage 1 documentation; Stage 2A MQTT auth, per-meter ACLs and simulators; Stage 2C MMS subscriber with schema/range checks, SQLite persistence and replay detection; Stage 3 hybrid X25519 + ML-KEM-768 envelope prototype with HKDF-SHA256 and AES-256-GCM; Stage 4 read-only MMS REST API with hashed-password login and short-lived JWT; Stage 5 private security event collector and deterministic rules; Stage 6 synthetic baseline Isolation Forest detector with anomaly forwarding to collector; Stage 7 read-only AI investigator which fetches alerts and uses deterministic summary or optional local LLM. Five GitHub Actions unit-test workflows are authored for the components.
+**Committed on GitHub:** Stage 1 docs; Stage 2 MQTT authentication, per-meter ACLs and simulators with TLS 1.3 CA/broker certificate setup; Stage 2C MMS subscriber with schema/range checks, SQLite persistence and replay detection; Stage 3 hybrid X25519 + ML-KEM-768 envelope prototype with HKDF-SHA256 and AES-256-GCM; Stage 4 read-only MMS REST API with hashed-password login and short-lived JWT; Stage 5 private security event collector and deterministic rules; Stage 6 synthetic baseline Isolation Forest detector with anomaly forwarding to collector; Stage 7 read-only AI investigator with optional local LLM evidence summary; Stage 8 private SIEM adapter with local mock storage and optional Splunk HEC forwarding. Seven GitHub Actions test workflows are authored for crypto, MMS, API, collector, detector/agent and SIEM components.
 
-**Not yet validated locally:** Docker images have not yet been built/run in Kali, and GitHub Actions results still need review. Event intake is wired from the ML detector, but MQTT/MMS/API event sources are not yet automatically forwarding events. SIEM integration and MQTT TLS remain outstanding. API lab port is HTTP loopback only; do not expose it. Crypto, ML and agent behavior are educational prototypes.
+**Not yet validated locally:** Docker images have not yet been built/run in Kali, and GitHub Actions results still need review. ML anomaly detections flow to collector and SIEM adapter; MQTT subscriber/API security events are not yet automatically forwarding. Splunk HEC and local LLM are optional operator-configured integrations. API lab port is HTTP loopback only; do not expose it. Crypto, ML and agent behavior are educational prototypes.
 
-Guides: [MQTT lab](docs/stage-2-mqtt-lab.md), [Hybrid crypto lab](crypto/README.md), [MMS API lab](api/README.md), [Security event collector lab](security-telemetry/README.md), [ML detector lab](ai-agent/README.md), [AI investigator guide](ai-agent/agent-README.md).
+Guides: [MQTT TLS lab](docs/stage-2-mqtt-lab.md), [Hybrid crypto lab](crypto/README.md), [MMS API lab](api/README.md), [Security event collector lab](security-telemetry/README.md), [ML detector lab](ai-agent/README.md), [AI investigator guide](ai-agent/agent-README.md), [SIEM adapter lab](siem/README.md).
 
 ## System at a glance
 
 ```mermaid
 flowchart LR
-  M[Smart Meter Simulators] -->|MQTT telemetry| B[Mosquitto Broker]
+  M[Smart Meter Simulators] -->|MQTT TLS 1.3 + auth| B[Mosquitto Broker]
   B -->|authorized subscription| S[MMS Subscriber / Validation]
   S --> D[(SQLite Meter Data Store)]
   U[Admin / SOC Client] -->|REST + JWT - local HTTP lab only| A[MMS API]
@@ -37,8 +37,8 @@ flowchart LR
   R[Isolation Forest + range rules] -->|anomaly alert| C
   C -->|read-only alert fetch| G[AI Security Investigator]
   G -->|evidence summary only| L[Optional Local LLM]
-  C -. planned integration .-> H[SIEM Adapter]
-  H --> X[Splunk HEC / Mock SIEM]
+  C -->|normalized alert| H[Private SIEM Adapter]
+  H -->|optional HEC| X[Splunk or local mock]
 ```
 
 ## Repository roadmap
@@ -46,32 +46,31 @@ flowchart LR
 | Stage | Deliverable | Status |
 |---|---|---|
 | 1 | Scope, architecture, data-flow and STRIDE threat model | Docs committed |
-| 2A | Mosquitto, simulators, authentication and topic ACLs | Committed; local run pending |
-| 2B | Lab PKI, MQTT TLS, certificate validation and TLS tests | Pending |
+| 2A/2B | Mosquitto, simulators, auth/ACL and TLS 1.3 certificate validation | Code/config/docs committed; local run pending |
 | 2C | MMS subscriber, validation, SQLite storage and replay detection | Code + tests committed; run pending |
 | 3 | Hybrid X25519 + ML-KEM-768 envelope with AEAD | Prototype + tests committed; run pending |
 | 4 | MMS REST API, hashed-password login, JWT and read-only telemetry query | Code + tests committed; run pending |
 | 5 | Private event collector and deterministic alert rules | Code + tests committed; ML alert intake integrated |
 | 6 | Synthetic baseline Isolation Forest detector | Code + tests committed; anomaly forwarding implemented |
 | 7 | Read-only alert investigator with optional local LLM evidence summary | Code + tests committed; local run pending |
-| 8 | SIEM adapter, attack simulations, container hardening and CI security checks | Partial: five test workflows; SIEM/TLS still pending |
+| 8 | SIEM adapter, optional Splunk HEC, attack simulations, container hardening and CI security checks | SIEM adapter + tests committed; HEC/local validation pending |
 
 ## Repository layout
 
 ```text
 .
-├── docs/                  # Architecture, DFD, STRIDE, MQTT lab and test plan
+├── docs/                  # Architecture, DFD, STRIDE and lab guides
 ├── meters/                # Synthetic telemetry publisher
-├── mqtt/                  # Mosquitto configuration and topic ACLs
+├── mqtt/                  # Mosquitto TLS configuration and topic ACLs
 ├── mms/                   # MQTT subscriber, validation, SQLite persistence and tests
 ├── crypto/                # Hybrid crypto prototype and tests
 ├── api/                   # JWT-protected read-only MMS REST API and lab guide
 ├── security-telemetry/     # Private collector, deterministic rules and tests
-├── ai-agent/               # ML detector, alert forwarding, read-only AI investigator
-├── siem/                  # Splunk HEC and mock adapters (next stage)
-├── scripts/               # Lab helpers
-├── docker-compose.yml      # Local isolated lab services
-└── .github/workflows/      # Component unit-test workflows
+├── ai-agent/               # ML detector, alert forwarding and read-only AI investigator
+├── siem/                  # Local mock and optional Splunk HEC adapter
+├── scripts/               # MQTT credentials and TLS certificate generation
+├── docker-compose.yml      # Local isolated lab stack
+└── .github/workflows/      # Component test workflows
 ```
 
 ## Safety and security principles
