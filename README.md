@@ -49,6 +49,7 @@ flowchart LR
 | 2A/2B | Mosquitto, simulators, auth/ACL and TLS 1.3 certificate validation | Code/config/docs committed; local run pending |
 | 2C | MMS subscriber, validation, SQLite storage and replay detection | Code + tests committed; run pending |
 | 3 | Hybrid X25519 + ML-KEM-768 envelope with AEAD | Prototype + tests committed; run pending |
+| 3A | Ed25519 + ML-DSA-65 hybrid message-signature primitive | Code + unit tests committed; runtime integration pending |
 | 4 | MMS REST API, hashed-password login, JWT and read-only telemetry query | Code + tests committed; run pending |
 | 5 | Private event collector and deterministic alert rules | Code + tests committed; ML alert intake integrated |
 | 6 | Synthetic baseline Isolation Forest detector | Code + tests committed; anomaly forwarding implemented |
