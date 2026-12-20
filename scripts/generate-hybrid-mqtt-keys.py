@@ -14,11 +14,16 @@ from crypto.hybrid_signatures import generate_signing_keys
 
 OUT = ROOT / "secrets" / "pqc"
 OUT.mkdir(parents=True, exist_ok=True)
+
 def b64(data): return base64.b64encode(data).decode("ascii")
-def write(name, value):
+def write(name, value, mode=0o600, owner=None):
     path = OUT / name
     path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
-    os.chmod(path, 0o600)
+    os.chmod(path, mode)
+    # Container processes use the fixed non-root UIDs declared by the images.
+    # Root provisioning can assign host bind-mounted key files to those UIDs.
+    if owner and os.geteuid() == 0:
+        os.chown(path, owner[0], owner[1])
 def raw_private(key):
     return key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
                              serialization.NoEncryption())
@@ -28,8 +33,8 @@ mms_public = {"classical_public_b64": recipient["classical_public_b64"],
               "pq_public_b64": recipient["pq_public_b64"]}
 mms_private = {"classical_private_b64": b64(raw_private(recipient["classical_private"])),
                "pq_private_b64": b64(recipient["pq_private"])}
-write("mms-public.json", mms_public)
-write("mms-private.json", mms_private)
+write("mms-public.json", mms_public, mode=0o644)
+write("mms-private.json", mms_private, owner=(10002, 10002))
 signer_registry = {}
 for meter_id in ("METER-001", "METER-002", "METER-003"):
     keys = generate_signing_keys()
@@ -37,9 +42,9 @@ for meter_id in ("METER-001", "METER-002", "METER-003"):
                "pq_private_b64": b64(keys["pq_private"]),
                "classical_public_b64": keys["classical_public_b64"],
                "pq_public_b64": keys["pq_public_b64"]}
-    write(f"{meter_id.lower()}-signing.json", private)
+    write(f"{meter_id.lower()}-signing.json", private, owner=(10001, 10001))
     signer_registry[meter_id] = {
         "classical_public_b64": keys["classical_public_b64"],
         "pq_public_b64": keys["pq_public_b64"]}
-write("mms-signers.json", signer_registry)
-print(f"Generated lab keys under {OUT}. Protect these files; do not commit or share private keys.")
+write("mms-signers.json", signer_registry, mode=0o644, owner=(10002, 10002))
+print(f"Generated lab keys under {OUT}. Private keys are chmod 0600 and, when run as root, owned by container UIDs 10001 (meters) and 10002 (MMS). Never commit these files.")
