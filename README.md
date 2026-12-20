@@ -17,7 +17,7 @@ A defensive, educational project exploring hybrid post-quantum cryptography (PQC
 
 ## Current implementation status
 
-**Committed on GitHub:** Stage 1 docs; Stage 2 MQTT authentication, per-meter ACLs and simulators with TLS 1.3 CA/broker certificate setup; Stage 2C MMS subscriber with schema/range checks, SQLite persistence and replay detection; Stage 3 hybrid X25519 + ML-KEM-768 envelope prototype with HKDF-SHA256 and AES-256-GCM; Stage 3A Ed25519 + ML-DSA-65 hybrid signature primitive and tests; Stage 4 read-only MMS REST API with hashed-password login and short-lived JWT; Stage 5 private security event collector and deterministic rules; Stage 6 synthetic baseline Isolation Forest detector with anomaly forwarding to collector; Stage 7 read-only AI investigator with optional local LLM evidence summary; Stage 8 private SIEM adapter with local mock storage and optional Splunk HEC forwarding. Eight GitHub Actions workflows are authored: six component unit-test workflows (crypto, MMS, API, collector, detector/agent and SIEM), a Python/shell/Compose configuration-validation workflow, and a unified all-component test suite.
+**Committed on GitHub:** Stage 1 docs; Stage 2 MQTT authentication, per-meter ACLs and simulators with TLS 1.3 CA/broker certificate setup; Stage 2C MMS subscriber with schema/range checks, SQLite persistence and replay detection; Stage 3 hybrid X25519 + ML-KEM-768 envelope prototype with HKDF-SHA256 and AES-256-GCM; Stage 3A Ed25519 + ML-DSA-65 signature primitive, tests, and MQTT runtime publisher/subscriber integration on the feature branch (CI and local Docker validation pending); Stage 4 read-only MMS REST API with hashed-password login and short-lived JWT; Stage 5 private security event collector and deterministic rules; Stage 6 synthetic baseline Isolation Forest detector with anomaly forwarding to collector; Stage 7 read-only AI investigator with optional local LLM evidence summary; Stage 8 private SIEM adapter with local mock storage and optional Splunk HEC forwarding. Eight GitHub Actions workflows are authored: six component unit-test workflows (crypto, MMS, API, collector, detector/agent and SIEM), a Python/shell/Compose configuration-validation workflow, and a unified all-component test suite.
 
 **Not yet validated locally:** Docker images have not yet been built/run in Kali, and the unified all-component test suite and configuration-validation workflow have passed on GitHub Actions. The Docker Compose stack has not yet been built or exercised in the Kali VM. ML anomaly detections, MMS rejection/replay alerts, and API authentication/unauthorized alerts are wired to the collector and SIEM adapter. Successful telemetry is not forwarded as a security event. Splunk HEC and local LLM are optional operator-configured integrations. API lab port is HTTP loopback only; do not expose it. Crypto, ML and agent behavior are educational prototypes.
 
@@ -27,8 +27,8 @@ Guides: [Hybrid crypto integration strategy](docs/hybrid-crypto-integration-stra
 
 ```mermaid
 flowchart LR
-  M[Smart Meter Simulators] -->|MQTT TLS 1.3 + auth| B[Mosquitto Broker]
-  B -->|authorized subscription| S[MMS Subscriber / Validation]
+  M[Smart Meter Simulators] -->|Hybrid encrypted + signed telemetry over MQTT TLS 1.3| B[Mosquitto Broker]
+  B -->|authorized subscription| S[MMS Signature Verification / Decryption / Validation]
   S --> D[(SQLite Meter Data Store)]
   U[Admin / SOC Client] -->|REST + JWT - local HTTP lab only| A[MMS API]
   A --> D
@@ -49,7 +49,7 @@ flowchart LR
 | 2A/2B | Mosquitto, simulators, auth/ACL and TLS 1.3 certificate validation | Code/config/docs committed; local run pending |
 | 2C | MMS subscriber, validation, SQLite storage and replay detection | Code + tests committed; run pending |
 | 3 | Hybrid X25519 + ML-KEM-768 envelope with AEAD | Prototype + tests committed; run pending |
-| 3A | Ed25519 + ML-DSA-65 hybrid message-signature primitive | Code + unit tests committed; runtime integration pending |
+| 3A | Ed25519 + ML-DSA-65 signatures applied to encrypted MQTT telemetry; MMS verifies before decrypting/storing | Runtime integration on feature branch; CI + Kali Docker validation pending |
 | 4 | MMS REST API, hashed-password login, JWT and read-only telemetry query | Code + tests committed; run pending |
 | 5 | Private event collector and deterministic alert rules | Code + tests committed; ML alert intake integrated |
 | 6 | Synthetic baseline Isolation Forest detector | Code + tests committed; anomaly forwarding implemented |
@@ -82,6 +82,18 @@ flowchart LR
 - AI agent is alert-only: no shell, private-key access, broker ACL modification or meter control.
 - Telemetry and log strings are untrusted input, including prompt-injection attempts.
 - Cryptographic profiles, ML and AI behavior are prototypes; no FIPS validation or production-readiness claim is made.
+
+## Hybrid MQTT cryptography integration
+
+The integration branch wires the meter publisher and MMS subscriber to application-layer cryptography: X25519 + ML-KEM-768 key establishment, HKDF-SHA256, AES-256-GCM encryption, and Ed25519 + ML-DSA-65 signatures (both signatures must validate). MQTT TLS 1.3 remains enabled for broker transport security. Application key files are locally provisioned and ignored by Git.
+
+Provision the lab keys from repository root after installing `crypto/requirements.txt`:
+
+```bash
+python scripts/generate-hybrid-mqtt-keys.py
+```
+
+Read [crypto runtime integration instructions](crypto/README.md) for provisioning, compose build/start, key handling, and validation details. The feature branch has not yet been validated by running the Docker stack in Kali.
 
 ## Run unit tests locally\n\nFrom Kali Linux, run the unified test helper (it creates an ignored Python virtual environment and installs each component's pinned requirements):\n\n```bash\nchmod +x scripts/run-unit-tests.sh\n./scripts/run-unit-tests.sh\n```\n\nThe test suite is code-level only; it does not substitute for building and exercising the Docker Compose lab.\n\n## Learning approach
 
