@@ -90,7 +90,7 @@ The integration branch wires the meter publisher and MMS subscriber to applicati
 Provision the lab keys from repository root after installing `crypto/requirements.txt`:
 
 ```bash
-python scripts/generate-hybrid-mqtt-keys.py
+sudo .venv/bin/python scripts/generate-hybrid-mqtt-keys.py
 ```
 
 Read [crypto runtime integration instructions](crypto/README.md) for provisioning, compose build/start, key handling, and validation details. The feature branch has not yet been validated by running the Docker stack in Kali.
