@@ -1,31 +1,61 @@
 # Hybrid cryptographic envelope lab
 
-This lab prototype demonstrates **hybrid key establishment** for synthetic smart-meter payloads:
+This lab now connects hybrid application cryptography to the simulated MQTT telemetry publisher and MMS subscriber.
 
-1. Sender performs ephemeral X25519 key agreement with the recipient.
-2. Sender encapsulates a secret using the recipient's ML-KEM-768 public key (NIST FIPS 203).
-3. HKDF-SHA256 derives a 256-bit key from both shared secrets.
-4. AES-256-GCM encrypts and authenticates the payload, optionally binding MQTT topic/context as AAD.
-5. Recipient decapsulates ML-KEM and performs X25519 exchange, derives the same key and authenticates/decrypts.
-6. The separate hybrid-signature module uses Ed25519 + ML-DSA-65 to sign and verify a domain-separated message/context. Verification requires both signatures to validate (AND policy).
+## Runtime message flow
 
-## Run tests in an isolated Python virtual environment
+1. Meter creates synthetic telemetry JSON.
+2. Meter encrypts the JSON for MMS using ephemeral X25519 + ML-KEM-768, HKDF-SHA256 and AES-256-GCM. MQTT topic is authenticated as AEAD associated data.
+3. Meter signs the serialized encrypted envelope with both Ed25519 and ML-DSA-65. The signature context binds the MQTT topic.
+4. The signed encrypted packet is published to the existing MQTT TLS 1.3 broker.
+5. MMS selects the registered meter public keys, verifies both signatures (AND policy), then decrypts with its recipient private keys.
+6. MMS validates meter identity/topic/schema and writes accepted data to SQLite. Duplicate meter sequence or message IDs are rejected by the database uniqueness constraints.
+
+## Provision lab keys
+
+From repository root on Kali:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r crypto/requirements.txt
+python scripts/generate-hybrid-mqtt-keys.py
+```
+
+The utility creates files under `secrets/pqc/` with restrictive mode (0600). These files are ignored by Git. It creates an MMS public-key file, MMS private-key file, each meter's own signing private-key file, and the MMS meter-signing public-key registry. Do not commit, send, or expose private keys. For this lab, the MMS private key is mounted only into MMS and each meter gets only its own signing key plus the MMS public encryption key.
+
+Key regeneration changes the trusted public keys. Regenerate all related files together and restart the lab. This utility is for initial lab provisioning; it is not a rotation/revocation system.
+
+## Build and run the isolated Docker lab
+
+First ensure the existing MQTT TLS files and `.env` broker credentials have been provisioned per [MQTT TLS lab](../docs/stage-2-mqtt-lab.md), then:
+
+```bash
+python scripts/generate-hybrid-mqtt-keys.py
+docker compose config
+docker compose build meter-001 meter-002 meter-003 mms-subscriber
+docker compose up -d
+docker compose logs -f mms-subscriber
+```
+
+The MMS logs should show a `telemetry_accepted` event indicating hybrid signature verification and decryption. A tampered or unregistered packet should produce `telemetry_rejected`; replayed data should produce `replay_or_duplicate_detected`.
+
+## Tests
 
 ```bash
 cd crypto
-python3 -m venv .venv
+python -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
 pip install -r requirements.txt
 pytest -v
 ```
 
-## Important limitations
+Tests cover primitives and secure packet round-trip/signature-gate behavior. CI validation and actual Kali Docker runtime exercise are still required before considering the integration fully verified.
 
-- Educational prototype, not production cryptographic protocol or TLS replacement.
-- Application-level Ed25519 + ML-DSA-65 signature primitives and unit tests are now added. Runtime MQTT integration, application-key provisioning, rotation, revocation, secure storage, identity binding, and application-signing certificate validation are not yet implemented.
-- Recipient private keys must be stored securely and never committed.
-- Envelope metadata and recipient public keys require authenticated identity management in later stages.
-- Unit tests are wired into the crypto GitHub Actions workflow; local Kali/Docker end-to-end validation remains pending.
+## Security notes and limitations
 
-See [Hybrid Cryptography Integration Strategy](../docs/hybrid-crypto-integration-strategy.md) for the recommended MQTT message flow, key provisioning, certificate roles, gaps and validation plan.
+- Hybrid signatures use an AND policy: both Ed25519 and ML-DSA-65 must verify.
+- Hybrid key establishment combines X25519 and ML-KEM-768; AEAD uses AES-256-GCM.
+- MQTT TLS 1.3 broker certificate verification and per-meter MQTT ACLs remain separate transport/broker controls.
+- The key registry and provisioning files are lab trust anchors, not a certificate authority, revocation or secure hardware system.
+- Educational prototype, not production cryptographic protocol, TLS replacement, or FIPS validation.
