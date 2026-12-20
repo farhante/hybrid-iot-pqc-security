@@ -36,12 +36,17 @@ services:
       MQTT_PASSWORD: ${METER_001_PASSWORD:?Set METER_001_PASSWORD in .env}
       MQTT_HOST: broker
       MQTT_PORT: 8883
+      METER_SIGNING_KEY: /keys/signing.json
+      MMS_PUBLIC_KEY: /keys/mms-public.json
     depends_on:
       - broker
     networks:
       - mqtt_lab
     volumes:
       - ./secrets/pki/ca.crt:/certs/ca.crt:ro
+      - ./crypto:/app/crypto:ro
+      - ./secrets/pqc/meter-001-signing.json:/keys/signing.json:ro
+      - ./secrets/pqc/mms-public.json:/keys/mms-public.json:ro
     read_only: true
     tmpfs:
       - /tmp
