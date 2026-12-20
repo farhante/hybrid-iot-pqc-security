@@ -2,7 +2,7 @@
 import pytest
 from cryptography.exceptions import InvalidTag
 
-from hybrid_envelope import generate_recipient_keys, open_envelope, seal
+from crypto.hybrid_envelope import generate_recipient_keys, open_envelope, seal
 
 
 def test_round_trip_and_aad():
