@@ -7,6 +7,7 @@ This lab prototype demonstrates **hybrid key establishment** for synthetic smart
 3. HKDF-SHA256 derives a 256-bit key from both shared secrets.
 4. AES-256-GCM encrypts and authenticates the payload, optionally binding MQTT topic/context as AAD.
 5. Recipient decapsulates ML-KEM and performs X25519 exchange, derives the same key and authenticates/decrypts.
+6. The separate hybrid-signature module uses Ed25519 + ML-DSA-65 to sign and verify a domain-separated message/context. Verification requires both signatures to validate (AND policy).
 
 ## Run tests in an isolated Python virtual environment
 
@@ -22,7 +23,9 @@ pytest -v
 ## Important limitations
 
 - Educational prototype, not production cryptographic protocol or TLS replacement.
-- No key provisioning, rotation, revocation, secure storage, identity binding, signatures, or certificate validation is implemented yet.
+- Application-level Ed25519 + ML-DSA-65 signature primitives and unit tests are now added. Runtime MQTT integration, application-key provisioning, rotation, revocation, secure storage, identity binding, and application-signing certificate validation are not yet implemented.
 - Recipient private keys must be stored securely and never committed.
 - Envelope metadata and recipient public keys require authenticated identity management in later stages.
-- The test suite has been authored but has not yet been executed in the Kali VM.
+- Unit tests are wired into the crypto GitHub Actions workflow; local Kali/Docker end-to-end validation remains pending.
+
+See [Hybrid Cryptography Integration Strategy](../docs/hybrid-crypto-integration-strategy.md) for the recommended MQTT message flow, key provisioning, certificate roles, gaps and validation plan.
