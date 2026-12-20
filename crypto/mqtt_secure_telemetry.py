@@ -3,8 +3,12 @@ import base64
 import json
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
-from crypto.hybrid_envelope import seal, open_envelope
-from crypto.hybrid_signatures import sign_message, verify_message
+try:
+    from .hybrid_envelope import seal, open_envelope
+    from .hybrid_signatures import sign_message, verify_message
+except ImportError:  # pytest executes with crypto/ as its working directory
+    from hybrid_envelope import seal, open_envelope
+    from hybrid_signatures import sign_message, verify_message
 
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
