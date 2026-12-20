@@ -1,5 +1,8 @@
 """MQTT application-layer hybrid encryption and hybrid signatures for the lab."""
+import base64
 import json
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from crypto.hybrid_envelope import seal, open_envelope
 from crypto.hybrid_signatures import sign_message, verify_message
 
@@ -20,8 +23,7 @@ def verify_and_decrypt(packet, topic, signer_public, mms_private):
         raise ValueError("unsupported secure telemetry packet")
     if packet.get("topic") != topic or not isinstance(packet.get("meter_id"), str):
         raise ValueError("packet topic or meter identity mismatch")
-    encrypted = packet.get("envelope")
-    signatures = packet.get("signatures")
+    encrypted, signatures = packet.get("envelope"), packet.get("signatures")
     if not isinstance(encrypted, dict) or not isinstance(signatures, dict):
         raise ValueError("missing encrypted envelope or signatures")
     context = topic.encode("utf-8")
@@ -35,3 +37,15 @@ def verify_and_decrypt(packet, topic, signer_public, mms_private):
     if payload.get("meter_id") != packet["meter_id"] or payload.get("sequence") != packet["sequence"]:
         raise ValueError("signed packet metadata mismatch")
     return payload
+
+def load_json(path):
+    with open(path, "r", encoding="utf-8") as stream:
+        return json.load(stream)
+
+def load_meter_private(data):
+    return {"classical_private": Ed25519PrivateKey.from_private_bytes(base64.b64decode(data["classical_private_b64"])),
+            "pq_private": base64.b64decode(data["pq_private_b64"])}
+
+def load_mms_private(data):
+    return {"classical_private": X25519PrivateKey.from_private_bytes(base64.b64decode(data["classical_private_b64"])),
+            "pq_private": base64.b64decode(data["pq_private_b64"])}
