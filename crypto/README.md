@@ -19,10 +19,10 @@ From repository root on Kali:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r crypto/requirements.txt
-python scripts/generate-hybrid-mqtt-keys.py
+sudo .venv/bin/python scripts/generate-hybrid-mqtt-keys.py
 ```
 
-The utility creates files under `secrets/pqc/` with restrictive mode (0600). These files are ignored by Git. It creates an MMS public-key file, MMS private-key file, each meter's own signing private-key file, and the MMS meter-signing public-key registry. Do not commit, send, or expose private keys. For this lab, the MMS private key is mounted only into MMS and each meter gets only its own signing key plus the MMS public encryption key.
+The utility creates files under `secrets/pqc/`; private files use mode 0600 and are assigned to the non-root container UIDs (10001 for meters, 10002 for MMS). Public-key files are readable by the relevant containers. These files are ignored by Git. Run the provisioner as root so ownership can be set correctly (the command above uses the virtual environment's Python executable). It creates an MMS public-key file, MMS private-key file, each meter's own signing private-key file, and the MMS meter-signing public-key registry. Do not commit, send, or expose private keys. For this lab, the MMS private key is mounted only into MMS and each meter gets only its own signing key plus the MMS public encryption key.
 
 Key regeneration changes the trusted public keys. Regenerate all related files together and restart the lab. This utility is for initial lab provisioning; it is not a rotation/revocation system.
 
