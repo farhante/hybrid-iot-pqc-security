@@ -3,12 +3,15 @@
 import base64
 import json
 import os
+import sys
 from pathlib import Path
 from cryptography.hazmat.primitives import serialization
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 from crypto.hybrid_envelope import generate_recipient_keys
 from crypto.hybrid_signatures import generate_signing_keys
 
-ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "secrets" / "pqc"
 OUT.mkdir(parents=True, exist_ok=True)
 def b64(data): return base64.b64encode(data).decode("ascii")
