@@ -12,6 +12,9 @@ sys.path.insert(0, str(ROOT))
 from crypto.hybrid_envelope import generate_recipient_keys
 from crypto.hybrid_signatures import generate_signing_keys
 
+if os.geteuid() != 0:
+    raise SystemExit("Run this lab key provisioner as root (for example, sudo .venv/bin/python scripts/generate-hybrid-mqtt-keys.py) so private key files can be assigned to the non-root container UIDs.")
+
 OUT = ROOT / "secrets" / "pqc"
 OUT.mkdir(parents=True, exist_ok=True)
 
