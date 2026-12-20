@@ -1,8 +1,8 @@
 """End-to-end unit tests for the MQTT hybrid application-crypto layer."""
 import pytest
-from hybrid_envelope import generate_recipient_keys
-from hybrid_signatures import generate_signing_keys
-from mqtt_secure_telemetry import protect, verify_and_decrypt
+from crypto.hybrid_envelope import generate_recipient_keys
+from crypto.hybrid_signatures import generate_signing_keys
+from crypto.mqtt_secure_telemetry import protect, verify_and_decrypt
 
 def test_secure_packet_round_trip_and_signature_gate():
     meter = generate_signing_keys()
