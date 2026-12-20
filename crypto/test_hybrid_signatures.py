@@ -1,5 +1,5 @@
 """Tests for the Ed25519 + ML-DSA-65 hybrid signature prototype."""
-from hybrid_signatures import generate_signing_keys, sign_message, verify_message
+from crypto.hybrid_signatures import generate_signing_keys, sign_message, verify_message
 
 
 def test_hybrid_signature_round_trip_and_topic_context():
